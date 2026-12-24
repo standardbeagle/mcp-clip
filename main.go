@@ -434,14 +434,6 @@ func (cs *ClipboardServer) startClipboardMonitoring(ctx context.Context) {
 	}
 }
 
-// Helper function for min duration
-func min(a, b time.Duration) time.Duration {
-	if a < b {
-		return a
-	}
-	return b
-}
-
 func readClipboard() (string, error) {
 	// Initialize clipboard access
 	if err := clipboard.Init(); err != nil {
@@ -641,9 +633,11 @@ func saveToTempFile(data []byte, extension string, cs *ClipboardServer) (string,
 		return "", fmt.Errorf("failed to create temp file %s (extension: %s, size: %d bytes, tempDir: %s): %v",
 			filePath, extension, len(data), tempDir, err)
 	}
-	defer file.Close()
-
-	if _, err := file.Write(data); err != nil {
+	_, err = file.Write(data)
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
 		// Clean up partially created file
 		_ = os.Remove(filePath)
 		return "", fmt.Errorf("failed to write temp file %s (extension: %s, size: %d bytes): %v",
@@ -826,7 +820,8 @@ func (cs *ClipboardServer) handleFileOutput(outputPath string) (*mcp.CallToolRes
 
 	// Write file if outputPath was specified
 	if outputPath != "" {
-		if err := os.WriteFile(filePath, data, 0644); err != nil { // #nosec G306 -- the file the user asked for, with ordinary permissions
+		// #nosec G306 -- the file the user asked for, with ordinary permissions
+		if err := os.WriteFile(filePath, data, 0644); err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Failed to write file %s: %v", filePath, err)), nil
 		}
 	}
@@ -884,7 +879,7 @@ Write-Output "empty"
 	if strings.HasPrefix(clipboardType, "text:") {
 		// Handle text content
 
-		script := `Get-Clipboard -Raw`
+		var script string
 		if outputPath != "" {
 			script = fmt.Sprintf(`Get-Clipboard -Raw | Out-File -LiteralPath %s -Encoding UTF8`, psString(outputPath))
 			filePath = outputPath

@@ -59,7 +59,7 @@ func TestCancelFieldRace(t *testing.T) {
 		defer wg.Done()
 		for i := 0; i < 1000; i++ {
 			if cancelPtr := cs.cancel.Load(); cancelPtr != nil { // FIXED: Use atomic load
-				// Access cancel field
+				(*cancelPtr)()
 			}
 			time.Sleep(time.Microsecond)
 		}
