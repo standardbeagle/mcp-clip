@@ -187,6 +187,9 @@ func (cs *ClipboardServer) stop() {
 	}
 }
 
+// version is what the program reports; a release tags the commit that sets it.
+const version = "1.0.1"
+
 func main() {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
@@ -197,7 +200,7 @@ func main() {
 			handleTestCommand()
 			return
 		case "version":
-			fmt.Println("MCP Clipboard Server v1.0.0")
+			fmt.Println("MCP Clipboard Server v" + version)
 			return
 		default:
 			if strings.HasPrefix(os.Args[1], "-") {
@@ -209,7 +212,7 @@ func main() {
 	}
 
 	if isRunningFromCLI() {
-		fmt.Printf("MCP Clipboard Server v1.0.0\n")
+		fmt.Printf("MCP Clipboard Server v%s\n", version)
 		fmt.Printf("This is an MCP (Model Context Protocol) server for clipboard access.\n")
 		fmt.Printf("It should be run by an MCP client, not directly from the command line.\n\n")
 		printUsage()
@@ -231,7 +234,7 @@ func main() {
 
 	s := server.NewMCPServer(
 		"mcp-clip",
-		"1.0.0",
+		version,
 		server.WithToolCapabilities(true),
 		server.WithResourceCapabilities(true, true),
 	)
