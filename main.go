@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"crypto/md5"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
@@ -24,8 +24,8 @@ import (
 )
 
 const (
-	DefaultCleanupTTL = 1 * time.Hour
-	FilenamePrefix    = "mcp-clip-"
+	DefaultCleanupTTL  = 1 * time.Hour
+	FilenamePrefix     = "mcp-clip-"
 	CurrentResourceURI = "mcp-clip://current"
 )
 
@@ -35,15 +35,14 @@ type clipboardState struct {
 }
 
 type ClipboardServer struct {
-	lastClipboard atomic.Value                       // stores clipboardState
-	running       int32                              // atomic flag for monitoring state
-	cancel        atomic.Pointer[context.CancelFunc] // FIXED: Now uses atomic pointer
-	sessionFiles  []string                           // track files created during this session
-	filesMutex    sync.Mutex                         // protect sessionFiles slice
-	mcpServer     *server.MCPServer                  // reference to MCP server
-	resourceRegistered bool                          // track if current resource is registered
+	lastClipboard      atomic.Value                       // stores clipboardState
+	running            int32                              // atomic flag for monitoring state
+	cancel             atomic.Pointer[context.CancelFunc] // FIXED: Now uses atomic pointer
+	sessionFiles       []string                           // track files created during this session
+	filesMutex         sync.Mutex                         // protect sessionFiles slice
+	mcpServer          *server.MCPServer                  // reference to MCP server
+	resourceRegistered bool                               // track if current resource is registered
 }
-
 
 func NewClipboardServer() *ClipboardServer {
 	cs := &ClipboardServer{}
@@ -72,10 +71,10 @@ func (cs *ClipboardServer) updateClipboard(content string) bool {
 
 	// Simple atomic store - good enough for clipboard updates
 	cs.lastClipboard.Store(newState)
-	
+
 	// Send notification about clipboard change
 	cs.sendClipboardChangeNotification(content)
-	
+
 	return true
 }
 
@@ -84,13 +83,13 @@ func (cs *ClipboardServer) sendClipboardChangeNotification(content string) {
 	if cs.mcpServer == nil {
 		return
 	}
-	
+
 	// Determine content type and create appropriate notification
 	var notificationData map[string]interface{}
-	
+
 	if content == "" {
 		notificationData = map[string]interface{}{
-			"type": "empty",
+			"type":      "empty",
 			"timestamp": time.Now().Unix(),
 		}
 	} else if isProbablyText(content) {
@@ -98,12 +97,12 @@ func (cs *ClipboardServer) sendClipboardChangeNotification(content string) {
 		if len(content) > 200 {
 			contentPreview = content[:200] + "..."
 		}
-		
+
 		notificationData = map[string]interface{}{
-			"type": "text",
-			"size": len(content),
-			"preview": contentPreview,
-			"timestamp": time.Now().Unix(),
+			"type":         "text",
+			"size":         len(content),
+			"preview":      contentPreview,
+			"timestamp":    time.Now().Unix(),
 			"resource_uri": CurrentResourceURI,
 		}
 	} else {
@@ -113,16 +112,16 @@ func (cs *ClipboardServer) sendClipboardChangeNotification(content string) {
 		if isImage {
 			contentType = "image"
 		}
-		
+
 		notificationData = map[string]interface{}{
-			"type": contentType,
-			"format": imageType,
-			"size": len(content),
-			"timestamp": time.Now().Unix(),
+			"type":         contentType,
+			"format":       imageType,
+			"size":         len(content),
+			"timestamp":    time.Now().Unix(),
 			"resource_uri": CurrentResourceURI,
 		}
 	}
-	
+
 	// Note: In a real implementation, we'd need access to the MCP server's notification sending mechanism
 	// This is a placeholder for the notification system
 	if os.Getenv("MCP_DEBUG") == "1" {
@@ -257,7 +256,7 @@ func main() {
 
 	// Set reference to MCP server for resource management
 	clipboardServer.mcpServer = s
-	
+
 	// Register the current clipboard resource
 	clipboardServer.registerCurrentResource()
 
@@ -304,7 +303,7 @@ func (cs *ClipboardServer) readClipboardHandler(ctx context.Context, request mcp
 			chunkSize = parsed
 		}
 	}
-	
+
 	chunkIndex := -1
 	if ci := request.GetString("chunk_index", ""); ci != "" {
 		if parsed, err := strconv.Atoi(ci); err == nil && parsed >= 0 {
@@ -358,7 +357,7 @@ func (cs *ClipboardServer) handleTextContent(content string, chunkSize int, chun
 		resourceURI := cs.getCurrentResourceURI()
 		return mcp.NewToolResultText(fmt.Sprintf(
 			"Clipboard content too large (%d bytes). Available in %d chunks of %d bytes each.\n"+
-			"Use chunk_index parameter (0-%d) to get specific chunks, or access as resource: %s",
+				"Use chunk_index parameter (0-%d) to get specific chunks, or access as resource: %s",
 			len(content), totalChunks, chunkSize, totalChunks-1, resourceURI)), nil
 	}
 
@@ -374,9 +373,9 @@ func (cs *ClipboardServer) handleTextContent(content string, chunkSize int, chun
 	}
 
 	chunk := content[start:end]
-	metadata := fmt.Sprintf("Chunk %d/%d (%d-%d of %d bytes):\n", 
+	metadata := fmt.Sprintf("Chunk %d/%d (%d-%d of %d bytes):\n",
 		chunkIndex+1, totalChunks, start, end-1, len(content))
-	
+
 	return mcp.NewToolResultText(metadata + chunk), nil
 }
 
@@ -435,33 +434,24 @@ func (cs *ClipboardServer) startClipboardMonitoring(ctx context.Context) {
 	}
 }
 
-// Helper function for min duration
-func min(a, b time.Duration) time.Duration {
-	if a < b {
-		return a
-	}
-	return b
-}
-
 func readClipboard() (string, error) {
 	// Initialize clipboard access
 	if err := clipboard.Init(); err != nil {
 		return "", fmt.Errorf("failed to initialize clipboard: %v", err)
 	}
-	
+
 	// Try text first
 	if textData := clipboard.Read(clipboard.FmtText); len(textData) > 0 {
 		return string(textData), nil
 	}
-	
+
 	// Try image if no text
 	if imageData := clipboard.Read(clipboard.FmtImage); len(imageData) > 0 {
 		return string(imageData), nil
 	}
-	
+
 	return "", nil
 }
-
 
 func getCleanupTTL() time.Duration {
 	if ttlStr := os.Getenv("MCP_CLEANUP_TTL"); ttlStr != "" {
@@ -569,7 +559,7 @@ func (cs *ClipboardServer) registerCurrentResource() {
 		}
 
 		data := []byte(content)
-		
+
 		// Determine content type and MIME type
 		if isProbablyText(content) {
 			return []mcp.ResourceContents{&mcp.TextResourceContents{
@@ -627,14 +617,14 @@ func saveToTempFile(data []byte, extension string, cs *ClipboardServer) (string,
 		}
 	}
 
-	hash := md5.Sum(data)
+	hash := sha256.Sum256(data)
 	timestamp := time.Now().Unix()
-	filename := fmt.Sprintf("mcp-clip-%d-%s.%s", timestamp, hex.EncodeToString(hash[:]), extension)
+	filename := fmt.Sprintf("mcp-clip-%d-%s.%s", timestamp, hex.EncodeToString(hash[:16]), extension)
 	tempDir := os.TempDir()
 	filePath := filepath.Join(tempDir, filename)
 
 	// FIXED: Use atomic file creation with O_CREATE|O_EXCL to prevent TOCTOU race
-	file, err := os.OpenFile(filePath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	file, err := os.OpenFile(filePath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600) // #nosec G304 -- a name this function makes, in the temp directory
 	if err != nil {
 		if os.IsExist(err) {
 			// File already exists, return the path
@@ -643,11 +633,13 @@ func saveToTempFile(data []byte, extension string, cs *ClipboardServer) (string,
 		return "", fmt.Errorf("failed to create temp file %s (extension: %s, size: %d bytes, tempDir: %s): %v",
 			filePath, extension, len(data), tempDir, err)
 	}
-	defer file.Close()
-
-	if _, err := file.Write(data); err != nil {
+	_, err = file.Write(data)
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
 		// Clean up partially created file
-		os.Remove(filePath)
+		_ = os.Remove(filePath)
 		return "", fmt.Errorf("failed to write temp file %s (extension: %s, size: %d bytes): %v",
 			filePath, extension, len(data), err)
 	}
@@ -780,20 +772,20 @@ func (cs *ClipboardServer) handleFileOutput(outputPath string) (*mcp.CallToolRes
 	if runtime.GOOS == "windows" {
 		return cs.handleWindowsFileOutput(outputPath)
 	}
-	
+
 	// Fallback for non-Windows: use x/clipboard and save to file
 	content, err := readClipboard()
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("Failed to read clipboard: %v", err)), nil
 	}
-	
+
 	if content == "" {
 		return mcp.NewToolResultText("Clipboard is empty"), nil
 	}
-	
+
 	var filePath string
 	var data []byte
-	
+
 	if isProbablyText(content) {
 		// Text content
 		data = []byte(content)
@@ -814,7 +806,7 @@ func (cs *ClipboardServer) handleFileOutput(outputPath string) (*mcp.CallToolRes
 		if isImage {
 			ext = imageType
 		}
-		
+
 		if outputPath != "" {
 			filePath = outputPath
 		} else {
@@ -825,14 +817,15 @@ func (cs *ClipboardServer) handleFileOutput(outputPath string) (*mcp.CallToolRes
 			}
 		}
 	}
-	
+
 	// Write file if outputPath was specified
 	if outputPath != "" {
+		// #nosec G306 -- the file the user asked for, with ordinary permissions
 		if err := os.WriteFile(filePath, data, 0644); err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Failed to write file %s: %v", filePath, err)), nil
 		}
 	}
-	
+
 	return mcp.NewToolResultText(fmt.Sprintf("Clipboard content saved to: %s (%d bytes)", filePath, len(data))), nil
 }
 
@@ -867,28 +860,28 @@ try {
 
 Write-Output "empty"
 `
-	
+
 	cmd := exec.Command("powershell", "-NoProfile", "-Command", checkScript)
 	output, err := cmd.Output()
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("Failed to check clipboard: %v", err)), nil
 	}
-	
+
 	clipboardType := strings.TrimSpace(string(output))
-	
+
 	if clipboardType == "empty" {
 		return mcp.NewToolResultText("Clipboard is empty"), nil
 	}
-	
+
 	var filePath string
 	var fileSize int64
-	
+
 	if strings.HasPrefix(clipboardType, "text:") {
 		// Handle text content
-		
-		script := `Get-Clipboard -Raw`
+
+		var script string
 		if outputPath != "" {
-			script = fmt.Sprintf(`Get-Clipboard -Raw | Out-File -FilePath "%s" -Encoding UTF8`, outputPath)
+			script = fmt.Sprintf(`Get-Clipboard -Raw | Out-File -LiteralPath %s -Encoding UTF8`, psString(outputPath))
 			filePath = outputPath
 		} else {
 			// Create temp file
@@ -897,24 +890,24 @@ Write-Output "empty"
 				return mcp.NewToolResultError(fmt.Sprintf("Failed to create temp file: %v", err)), nil
 			}
 			filePath = tempFile
-			script = fmt.Sprintf(`Get-Clipboard -Raw | Out-File -FilePath "%s" -Encoding UTF8`, filePath)
+			script = fmt.Sprintf(`Get-Clipboard -Raw | Out-File -LiteralPath %s -Encoding UTF8`, psString(filePath))
 		}
-		
-		cmd := exec.Command("powershell", "-NoProfile", "-Command", script)
+
+		cmd := exec.Command("powershell", "-NoProfile", "-Command", script) // #nosec G204 -- paths go in as data (psString)
 		if err := cmd.Run(); err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Failed to save text clipboard: %v", err)), nil
 		}
-		
+
 		if info, err := os.Stat(filePath); err == nil {
 			fileSize = info.Size()
 		}
-		
+
 		return mcp.NewToolResultText(fmt.Sprintf("Text clipboard content saved to: %s (%d bytes)", filePath, fileSize)), nil
-		
+
 	} else if strings.HasPrefix(clipboardType, "image:") {
 		// Handle image content
 		dimensions := strings.TrimPrefix(clipboardType, "image:")
-		
+
 		if outputPath != "" {
 			filePath = outputPath
 		} else {
@@ -925,36 +918,36 @@ Write-Output "empty"
 			}
 			filePath = tempFile
 		}
-		
+
 		// PowerShell script to save image
 		script := fmt.Sprintf(`
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 $image = [System.Windows.Forms.Clipboard]::GetImage()
 if ($image) {
-    $image.Save("%s", [System.Drawing.Imaging.ImageFormat]::Png)
+    $image.Save(%s, [System.Drawing.Imaging.ImageFormat]::Png)
     Write-Output "Saved"
 } else {
     Write-Output "Failed"
 }
-`, filePath)
-		
-		cmd := exec.Command("powershell", "-NoProfile", "-Command", script)
+`, psString(filePath))
+
+		cmd := exec.Command("powershell", "-NoProfile", "-Command", script) // #nosec G204 -- paths go in as data (psString)
 		output, err := cmd.Output()
 		if err != nil || strings.TrimSpace(string(output)) != "Saved" {
 			return mcp.NewToolResultError(fmt.Sprintf("Failed to save image clipboard: %v", err)), nil
 		}
-		
+
 		if info, err := os.Stat(filePath); err == nil {
 			fileSize = info.Size()
 		}
-		
+
 		return mcp.NewToolResultText(fmt.Sprintf("Image clipboard content (%s) saved to: %s (%d bytes)", dimensions, filePath, fileSize)), nil
-		
+
 	} else if strings.HasPrefix(clipboardType, "files:") {
 		// Handle file list
 		count := strings.TrimPrefix(clipboardType, "files:")
-		
+
 		script := `
 Add-Type -AssemblyName System.Windows.Forms
 $files = [System.Windows.Forms.Clipboard]::GetFileDropList()
@@ -962,18 +955,25 @@ foreach ($file in $files) {
     Write-Output $file
 }
 `
-		
-		cmd := exec.Command("powershell", "-NoProfile", "-Command", script)
+
+		cmd := exec.Command("powershell", "-NoProfile", "-Command", script) // #nosec G204 -- paths go in as data (psString)
 		output, err := cmd.Output()
 		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Failed to get file list: %v", err)), nil
 		}
-		
+
 		fileList := strings.TrimSpace(string(output))
 		return mcp.NewToolResultText(fmt.Sprintf("Clipboard contains %s files:\n%s", count, fileList)), nil
 	}
-	
+
 	return mcp.NewToolResultError("Unknown clipboard content type"), nil
+}
+
+// psString returns a PowerShell expression whose value is s. The text travels as
+// base64, so nothing in it (quotes, $(...), backticks) is read as script.
+func psString(s string) string {
+	return "([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" +
+		base64.StdEncoding.EncodeToString([]byte(s)) + "')))"
 }
 
 // createTempFile creates a temp file and tracks it for cleanup
@@ -982,17 +982,19 @@ func (cs *ClipboardServer) createTempFile(extension string) (string, error) {
 	filename := fmt.Sprintf("mcp-clip-%d.%s", timestamp, extension)
 	tempDir := os.TempDir()
 	filePath := filepath.Join(tempDir, filename)
-	
+
 	// Create empty file
-	file, err := os.Create(filePath)
+	file, err := os.Create(filePath) // #nosec G304 -- a name this function makes, in the temp directory
 	if err != nil {
 		return "", err
 	}
-	file.Close()
-	
+	if err := file.Close(); err != nil {
+		return "", err
+	}
+
 	// Track for cleanup
 	cs.addSessionFile(filePath)
-	
+
 	return filePath, nil
 }
 
@@ -1026,4 +1028,3 @@ func handleTestCommand() {
 
 	fmt.Println("✅ Clipboard test completed successfully")
 }
-

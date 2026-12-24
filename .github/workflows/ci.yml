@@ -13,7 +13,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        go-version: ['1.21', '1.22']
+        go-version: ['1.24', '1.25'] # go.mod asks for 1.24
 
     steps:
     - uses: actions/checkout@v4
@@ -27,7 +27,7 @@ jobs:
       if: runner.os == 'Linux'
       run: |
         sudo apt-get update
-        sudo apt-get install -y xvfb xclip
+        sudo apt-get install -y xvfb xclip libx11-dev
 
     - name: Run tests (Linux)
       if: runner.os == 'Linux'
@@ -43,6 +43,7 @@ jobs:
       run: go vet ./...
 
     - name: Run go fmt check
+      shell: bash
       run: |
         if [ "$(gofmt -s -l . | wc -l)" -gt 0 ]; then
           gofmt -s -l .
@@ -69,12 +70,15 @@ jobs:
     - name: Set up Go
       uses: actions/setup-go@v4
       with:
-        go-version: '1.21'
+        go-version: '1.25'
+
+    - name: Install the X11 headers the clipboard package compiles against
+      run: sudo apt-get update && sudo apt-get install -y libx11-dev
 
     - name: golangci-lint
-      uses: golangci/golangci-lint-action@v3
+      uses: golangci/golangci-lint-action@v8
       with:
-        version: latest
+        version: v2.5.0
         args: --timeout=5m
 
   security:
@@ -86,9 +90,9 @@ jobs:
     - name: Set up Go
       uses: actions/setup-go@v4
       with:
-        go-version: '1.21'
+        go-version: '1.25'
 
     - name: Run Gosec Security Scanner
-      uses: securecodewarrior/github-action-gosec@master
-      with:
-        args: './...'
+      run: |
+        sudo apt-get update && sudo apt-get install -y libx11-dev
+        go run github.com/securego/gosec/v2/cmd/gosec@v2.22.9 ./...
