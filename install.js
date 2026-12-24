@@ -83,7 +83,7 @@ async function downloadBinary() {
     try {
       execSync('go version', { stdio: 'ignore' });
     } catch {
-      throw new Error('Go is not installed. Please install Go 1.21+ or download a pre-built binary.');
+      throw new Error('Go is not installed. Please install Go 1.24+ or download a pre-built binary.');
     }
     
     // Build the binary
@@ -110,8 +110,8 @@ async function downloadBinary() {
     console.error('❌ Installation failed:', error.message);
     console.error('');
     console.error('Manual installation options:');
-    console.error('1. Install Go 1.21+ and run: go install github.com/standardbeagle/mcp-clip@latest');
-    console.error('2. Download binary from: https://github.com/standardbeagle/mcp-clip/releases');
+    console.error('1. Download binary from: https://github.com/standardbeagle/mcp-clip/releases');
+    console.error('2. Install Go 1.24+ and run: go install github.com/standardbeagle/mcp-clip@latest');
     console.error('3. Build from source: git clone && cd mcp-clip && go build');
     process.exit(1);
   }

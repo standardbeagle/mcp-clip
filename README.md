@@ -23,19 +23,56 @@ A high-performance, lock-free [Model Context Protocol (MCP)](https://modelcontex
 
 ## 🚀 Quick Start
 
-### NPM Installation (Recommended)
+In WSL2, follow [WSL2 Setup](#-wsl2-setup) instead: it needs the Windows program.
+
+### Download
+
+**Linux**
 
 ```bash
-npm install -g @standardbeagle/mcp-clip
+# Reading the clipboard needs the X11 library (package name on Debian and Ubuntu)
+sudo apt install libx11-dev
+curl -fL -o mcp-clip https://github.com/standardbeagle/mcp-clip/releases/latest/download/mcp-clip-linux-amd64
+chmod +x mcp-clip
+sudo mkdir -p /usr/local/bin
+sudo mv mcp-clip /usr/local/bin/
+mcp-clip version
 ```
+
+**macOS**
+
+```bash
+curl -fL -o mcp-clip https://github.com/standardbeagle/mcp-clip/releases/latest/download/mcp-clip-darwin-arm64
+chmod +x mcp-clip
+sudo mkdir -p /usr/local/bin
+sudo mv mcp-clip /usr/local/bin/
+mcp-clip version
+```
+
+**Windows (PowerShell)**
+
+```powershell
+$dir = "$env:LOCALAPPDATA\Programs\mcp-clip"
+New-Item -ItemType Directory -Force $dir | Out-Null
+Invoke-WebRequest https://github.com/standardbeagle/mcp-clip/releases/latest/download/mcp-clip-windows-amd64.exe -OutFile "$dir\mcp-clip.exe"
+& "$dir\mcp-clip.exe" version
+```
+
+On other processors, change the end of the file name: `linux-arm64`, `darwin-amd64` (Intel Mac) or
+`windows-arm64.exe`. All files are on the
+[releases page](https://github.com/standardbeagle/mcp-clip/releases/latest).
 
 ### Go Installation
 
 ```bash
 go install github.com/standardbeagle/mcp-clip@latest
+"$(go env GOPATH)/bin/mcp-clip" version
 ```
 
-### Manual Installation
+Needs Go 1.24 or newer. On Linux it also needs a C compiler and the X11 headers
+(`sudo apt install build-essential libx11-dev` on Debian and Ubuntu).
+
+### From Source
 
 ```bash
 git clone https://github.com/standardbeagle/mcp-clip.git
@@ -64,26 +101,33 @@ Add to your Claude Desktop `claude_desktop_config.json`:
 - **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
 - **Linux**: `~/.config/Claude/claude_desktop_config.json`
 
-## 🔧 VSCode + WSL2 Setup
+If your client cannot find `mcp-clip`, give `command` the full path of the program (in JSON, write
+each `\` of a Windows path as `\\`).
 
-### 1. Install in WSL2
+**Claude Code:**
+
 ```bash
-# In your WSL2 terminal
-npm install -g @standardbeagle/mcp-clip
+claude mcp add --scope user clipboard -- mcp-clip
 ```
 
-### 2. Configure Claude Code Extension
-Add to your VSCode settings or workspace `.vscode/settings.json`:
+## 🔧 WSL2 Setup
 
-```json
-{
-  "claude-dev.mcpServers": {
-    "clipboard": {
-      "command": "mcp-clip",
-      "args": []
-    }
-  }
-}
+### 1. Install the Windows program in WSL2
+
+The clipboard belongs to Windows, so WSL2 needs the Windows program. WSL2 can run it directly.
+
+```bash
+# In your WSL2 terminal
+mkdir -p ~/.local/bin
+curl -fL -o ~/.local/bin/mcp-clip.exe https://github.com/standardbeagle/mcp-clip/releases/latest/download/mcp-clip-windows-amd64.exe
+chmod +x ~/.local/bin/mcp-clip.exe
+~/.local/bin/mcp-clip.exe version
+```
+
+### 2. Add it to Claude Code
+
+```bash
+claude mcp add --scope user clipboard -- ~/.local/bin/mcp-clip.exe
 ```
 
 ### 3. WSL2 PowerShell Access
@@ -186,12 +230,6 @@ go build -race .
 
 ### WSL2 Issues
 
-**PowerShell not found:**
-```bash
-# Install Windows PowerShell in WSL2
-sudo apt update && sudo apt install powershell
-```
-
 **Permission denied:**
 ```bash
 # Add Windows PowerShell to PATH
@@ -256,6 +294,6 @@ MIT License - see [LICENSE](LICENSE) file for details.
 ## 🔗 Links
 
 - [GitHub Repository](https://github.com/standardbeagle/mcp-clip)
-- [NPM Package](https://www.npmjs.com/package/@standardbeagle/mcp-clip)
+- [Releases](https://github.com/standardbeagle/mcp-clip/releases)
 - [Model Context Protocol](https://modelcontextprotocol.io/)
 - [Claude Desktop](https://claude.ai/desktop)
