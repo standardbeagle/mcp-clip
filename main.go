@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"crypto/md5"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
@@ -625,14 +625,14 @@ func saveToTempFile(data []byte, extension string, cs *ClipboardServer) (string,
 		}
 	}
 
-	hash := md5.Sum(data)
+	hash := sha256.Sum256(data)
 	timestamp := time.Now().Unix()
-	filename := fmt.Sprintf("mcp-clip-%d-%s.%s", timestamp, hex.EncodeToString(hash[:]), extension)
+	filename := fmt.Sprintf("mcp-clip-%d-%s.%s", timestamp, hex.EncodeToString(hash[:16]), extension)
 	tempDir := os.TempDir()
 	filePath := filepath.Join(tempDir, filename)
 
 	// FIXED: Use atomic file creation with O_CREATE|O_EXCL to prevent TOCTOU race
-	file, err := os.OpenFile(filePath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	file, err := os.OpenFile(filePath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600) // #nosec G304 -- a name this function makes, in the temp directory
 	if err != nil {
 		if os.IsExist(err) {
 			// File already exists, return the path
@@ -645,7 +645,7 @@ func saveToTempFile(data []byte, extension string, cs *ClipboardServer) (string,
 
 	if _, err := file.Write(data); err != nil {
 		// Clean up partially created file
-		os.Remove(filePath)
+		_ = os.Remove(filePath)
 		return "", fmt.Errorf("failed to write temp file %s (extension: %s, size: %d bytes): %v",
 			filePath, extension, len(data), err)
 	}
@@ -826,7 +826,7 @@ func (cs *ClipboardServer) handleFileOutput(outputPath string) (*mcp.CallToolRes
 
 	// Write file if outputPath was specified
 	if outputPath != "" {
-		if err := os.WriteFile(filePath, data, 0644); err != nil {
+		if err := os.WriteFile(filePath, data, 0644); err != nil { // #nosec G306 -- the file the user asked for, with ordinary permissions
 			return mcp.NewToolResultError(fmt.Sprintf("Failed to write file %s: %v", filePath, err)), nil
 		}
 	}
@@ -898,7 +898,7 @@ Write-Output "empty"
 			script = fmt.Sprintf(`Get-Clipboard -Raw | Out-File -LiteralPath %s -Encoding UTF8`, psString(filePath))
 		}
 
-		cmd := exec.Command("powershell", "-NoProfile", "-Command", script)
+		cmd := exec.Command("powershell", "-NoProfile", "-Command", script) // #nosec G204 -- paths go in as data (psString)
 		if err := cmd.Run(); err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Failed to save text clipboard: %v", err)), nil
 		}
@@ -937,7 +937,7 @@ if ($image) {
 }
 `, psString(filePath))
 
-		cmd := exec.Command("powershell", "-NoProfile", "-Command", script)
+		cmd := exec.Command("powershell", "-NoProfile", "-Command", script) // #nosec G204 -- paths go in as data (psString)
 		output, err := cmd.Output()
 		if err != nil || strings.TrimSpace(string(output)) != "Saved" {
 			return mcp.NewToolResultError(fmt.Sprintf("Failed to save image clipboard: %v", err)), nil
@@ -961,7 +961,7 @@ foreach ($file in $files) {
 }
 `
 
-		cmd := exec.Command("powershell", "-NoProfile", "-Command", script)
+		cmd := exec.Command("powershell", "-NoProfile", "-Command", script) // #nosec G204 -- paths go in as data (psString)
 		output, err := cmd.Output()
 		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Failed to get file list: %v", err)), nil
@@ -989,11 +989,13 @@ func (cs *ClipboardServer) createTempFile(extension string) (string, error) {
 	filePath := filepath.Join(tempDir, filename)
 
 	// Create empty file
-	file, err := os.Create(filePath)
+	file, err := os.Create(filePath) // #nosec G304 -- a name this function makes, in the temp directory
 	if err != nil {
 		return "", err
 	}
-	file.Close()
+	if err := file.Close(); err != nil {
+		return "", err
+	}
 
 	// Track for cleanup
 	cs.addSessionFile(filePath)
