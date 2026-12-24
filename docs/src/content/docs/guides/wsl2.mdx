@@ -13,26 +13,23 @@ the Windows clipboard (including images) through PowerShell.
 
 ## Setup
 
-### 1. Install in WSL2
+### 1. Install the Windows program in WSL2
+
+The clipboard belongs to Windows, so WSL2 needs the Windows program. WSL2 can run it directly. The
+Linux program never calls PowerShell, so it cannot read images from the Windows clipboard.
 
 ```bash
 # In your WSL2 terminal
-npm install -g @standardbeagle/mcp-clip
+mkdir -p ~/.local/bin
+curl -fL -o ~/.local/bin/mcp-clip.exe https://github.com/standardbeagle/mcp-clip/releases/latest/download/mcp-clip-windows-amd64.exe
+chmod +x ~/.local/bin/mcp-clip.exe
+~/.local/bin/mcp-clip.exe version
 ```
 
-### 2. Configure the Claude Code extension
+### 2. Add it to Claude Code
 
-Add to your VSCode settings or workspace `.vscode/settings.json`:
-
-```json
-{
-  "claude-dev.mcpServers": {
-    "clipboard": {
-      "command": "mcp-clip",
-      "args": []
-    }
-  }
-}
+```bash
+claude mcp add --scope user clipboard -- ~/.local/bin/mcp-clip.exe
 ```
 
 ### 3. Verify PowerShell access from WSL2
@@ -46,7 +43,8 @@ Add to your VSCode settings or workspace `.vscode/settings.json`:
 - **WSL2 → Windows clipboard**: for image and file-list content, `read_clipboard` shells out
   to PowerShell to reach the Windows clipboard — this is the reason the server exists. This
   path runs when a call passes `format: "file"` or `output_path`. Plain `format: "auto"` or
-  `"text"` reads use the same native clipboard access as Linux.
+  `"text"` reads use the native Windows clipboard.
+- **File paths**: the program returns Windows paths. In WSL2, `C:\` is `/mnt/c/`.
 - **Linux**: direct clipboard integration via `golang.design/x/clipboard`.
 - **macOS / Windows**: native clipboard support.
 
@@ -57,12 +55,6 @@ Add to your VSCode settings or workspace `.vscode/settings.json`:
 </Aside>
 
 ## Troubleshooting
-
-**PowerShell not found**
-
-```bash
-sudo apt update && sudo apt install powershell
-```
 
 **Permission denied**
 
@@ -79,7 +71,7 @@ powershell.exe "Get-Clipboard"
 
 **MCP connection failed**
 
-- Verify `mcp-clip` is in your `PATH`
+- Verify that `~/.local/bin/mcp-clip.exe version` prints a version
 - Check the Claude Desktop config JSON syntax
 - Restart Claude Desktop after config changes
 

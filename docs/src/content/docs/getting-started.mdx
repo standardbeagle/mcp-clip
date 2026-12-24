@@ -1,35 +1,69 @@
 ---
-title: Install mcp-clip and Configure Claude or VSCode
-description: Install mcp-clip via npm, go install, or from source, wire it into Claude Desktop or the VSCode extension, and verify with the mcp-clip test command.
+title: Install mcp-clip and Configure Claude
+description: Download mcp-clip for Linux, macOS or Windows, or use go install, add it to Claude Desktop or Claude Code, and verify with the mcp-clip test command.
 ---
 
 import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 
-mcp-clip requires **Go 1.24+** if you build from source, or Node.js 14+ for the npm
-distribution, which ships a prebuilt binary for `darwin`, `linux`, and `win32` on `x64`/`arm64`.
+On macOS and Windows the download needs nothing else installed. In WSL2, follow the
+[WSL2 setup guide](/mcp-clip/guides/wsl2/) instead: it needs the Windows program.
 
 ## Installation
 
 <Tabs>
-  <TabItem label="npm (recommended)">
+  <TabItem label="Linux">
     ```bash
-    npm install -g @standardbeagle/mcp-clip
+    # Reading the clipboard needs the X11 library (package name on Debian and Ubuntu)
+    sudo apt install libx11-dev
+    curl -fL -o mcp-clip https://github.com/standardbeagle/mcp-clip/releases/latest/download/mcp-clip-linux-amd64
+    chmod +x mcp-clip
+    sudo mkdir -p /usr/local/bin
+    sudo mv mcp-clip /usr/local/bin/
+    mcp-clip version
+    ```
+  </TabItem>
+  <TabItem label="macOS">
+    ```bash
+    curl -fL -o mcp-clip https://github.com/standardbeagle/mcp-clip/releases/latest/download/mcp-clip-darwin-arm64
+    chmod +x mcp-clip
+    sudo mkdir -p /usr/local/bin
+    sudo mv mcp-clip /usr/local/bin/
+    mcp-clip version
+    ```
+  </TabItem>
+  <TabItem label="Windows (PowerShell)">
+    ```powershell
+    $dir = "$env:LOCALAPPDATA\Programs\mcp-clip"
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    Invoke-WebRequest https://github.com/standardbeagle/mcp-clip/releases/latest/download/mcp-clip-windows-amd64.exe -OutFile "$dir\mcp-clip.exe"
+    & "$dir\mcp-clip.exe" version
     ```
   </TabItem>
   <TabItem label="go install">
     ```bash
     go install github.com/standardbeagle/mcp-clip@latest
+    "$(go env GOPATH)/bin/mcp-clip" version
     ```
+
+    Needs Go 1.24 or newer. On Linux it also needs a C compiler and the X11 headers
+    (`sudo apt install build-essential libx11-dev` on Debian and Ubuntu).
   </TabItem>
-  <TabItem label="Manual">
+  <TabItem label="From source">
     ```bash
     git clone https://github.com/standardbeagle/mcp-clip.git
     cd mcp-clip
     go build -o mcp-clip
     sudo cp mcp-clip /usr/local/bin/
     ```
+
+    Needs Go 1.24 or newer. On Linux it also needs a C compiler and the X11 headers
+    (`sudo apt install build-essential libx11-dev` on Debian and Ubuntu).
   </TabItem>
 </Tabs>
+
+On other processors, change the end of the file name: `linux-arm64`, `darwin-amd64` (Intel Mac) or
+`windows-arm64.exe`. All files are on the
+[releases page](https://github.com/standardbeagle/mcp-clip/releases/latest).
 
 ## Configure your MCP client
 
@@ -53,24 +87,18 @@ Add to your `claude_desktop_config.json`:
 - **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
 - **Linux**: `~/.config/Claude/claude_desktop_config.json`
 
-### VSCode + Claude Code extension
+If your client cannot find `mcp-clip`, give `command` the full path of the program (in JSON, write
+each `\` of a Windows path as `\\`).
 
-Add to your VSCode settings or workspace `.vscode/settings.json`:
+### Claude Code
 
-```json
-{
-  "claude-dev.mcpServers": {
-    "clipboard": {
-      "command": "mcp-clip",
-      "args": []
-    }
-  }
-}
+```bash
+claude mcp add --scope user clipboard -- mcp-clip
 ```
 
 <Aside type="tip">
-  Running inside WSL2? Install mcp-clip in the WSL2 distro, not Windows — see the
-  [WSL2 setup guide](/mcp-clip/guides/wsl2/) for the PowerShell bridge it needs.
+  Running inside WSL2? Install the Windows program there, not the Linux one. See the
+  [WSL2 setup guide](/mcp-clip/guides/wsl2/).
 </Aside>
 
 ## Verify the install
