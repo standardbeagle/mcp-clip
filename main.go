@@ -888,7 +888,7 @@ Write-Output "empty"
 		
 		script := `Get-Clipboard -Raw`
 		if outputPath != "" {
-			script = fmt.Sprintf(`Get-Clipboard -Raw | Out-File -FilePath "%s" -Encoding UTF8`, outputPath)
+			script = fmt.Sprintf(`Get-Clipboard -Raw | Out-File -LiteralPath %s -Encoding UTF8`, psString(outputPath))
 			filePath = outputPath
 		} else {
 			// Create temp file
@@ -897,7 +897,7 @@ Write-Output "empty"
 				return mcp.NewToolResultError(fmt.Sprintf("Failed to create temp file: %v", err)), nil
 			}
 			filePath = tempFile
-			script = fmt.Sprintf(`Get-Clipboard -Raw | Out-File -FilePath "%s" -Encoding UTF8`, filePath)
+			script = fmt.Sprintf(`Get-Clipboard -Raw | Out-File -LiteralPath %s -Encoding UTF8`, psString(filePath))
 		}
 		
 		cmd := exec.Command("powershell", "-NoProfile", "-Command", script)
@@ -932,12 +932,12 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 $image = [System.Windows.Forms.Clipboard]::GetImage()
 if ($image) {
-    $image.Save("%s", [System.Drawing.Imaging.ImageFormat]::Png)
+    $image.Save(%s, [System.Drawing.Imaging.ImageFormat]::Png)
     Write-Output "Saved"
 } else {
     Write-Output "Failed"
 }
-`, filePath)
+`, psString(filePath))
 		
 		cmd := exec.Command("powershell", "-NoProfile", "-Command", script)
 		output, err := cmd.Output()
@@ -974,6 +974,13 @@ foreach ($file in $files) {
 	}
 	
 	return mcp.NewToolResultError("Unknown clipboard content type"), nil
+}
+
+// psString returns a PowerShell expression whose value is s. The text travels as
+// base64, so nothing in it (quotes, $(...), backticks) is read as script.
+func psString(s string) string {
+	return "([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" +
+		base64.StdEncoding.EncodeToString([]byte(s)) + "')))"
 }
 
 // createTempFile creates a temp file and tracks it for cleanup
